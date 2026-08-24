@@ -5,7 +5,7 @@
 ### sextractor (homebrew-core)
 - **Version-current**: formula pins 2.28.2; latest upstream tag is 2.28.2 (2025-01-19). No newer release.
 - **But broken from source**: `brew install --build-from-source sextractor` FAILS (exit 1).
-  Root cause: autoconf >= 2.72 `AC_PROG_CC` selects `-std=gnu23`; the bundled `src/wcs/*.c`
+  Root cause: autoconf 2.73 `AC_PROG_CC` selects `-std=gnu23`; the bundled `src/wcs/*.c`
   (cel.c, lin.c, proj.c, wcs.c) uses K&R function definitions, removed in C23.
   Users never notice because a prebuilt bottle exists for every current platform.
 - Same root cause affects all three new targets.
@@ -36,7 +36,7 @@ All GPL-3.0-or-later. All autotools + `autogen.sh`, same layout as sextractor.
 ## 2. The core fix
 ```ruby
 # Bundled WCS library uses K&R definitions, removed in C23.
-# autoconf >= 2.72 selects -std=gnu23 by default.
+# autoconf 2.73 selects -std=gnu23 by default.
 ENV.append "CFLAGS", "-std=gnu17"
 ```
 CFLAGS lands after `CC=... -std=gnu23` on the command line, so the later `-std` wins. Verified.
@@ -98,7 +98,9 @@ so `--HEAD` is the more useful default there.
 1. swarp — done, green.
 2. psfex — add formula, verify install/test/audit, verify `--HEAD`.
 3. scamp — same, plus confirm curl detection.
-4. sextractor — homebrew-core PR + optional local formula.
+4. sextractor — homebrew-core PR. PAUSED as of 2026-08-24: patch, commit message and PR
+   body are drafted and committed under `upstream/homebrew-core/`, nothing pushed or opened.
+   See that directory's README for the two open decisions (AI disclosure, local verification).
 5. Bottles: built locally for arm64_tahoe via `scripts/build-bottles.sh`, verified by pouring them
    from a local HTTP server (`brew install` -> "Pouring", `brew test` -> pass). Bottle blocks are
    staged in `bottles/bottle-blocks.txt` and deliberately NOT active in the formulae, because an

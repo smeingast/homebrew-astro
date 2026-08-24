@@ -1,0 +1,7 @@
+sextractor: fix build from source with autoconf 2.73
+
+The bundled WCS library in src/wcs uses K&R function definitions, which
+were removed in C23. autoconf 2.73 selects -std=gnu23 whenever the
+compiler accepts it, so `brew install --build-from-source sextractor`
+fails while compiling wcs.o. Appending -std=gnu17 to CFLAGS overrides the
+standard chosen by configure and restores a working build.
