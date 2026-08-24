@@ -9,11 +9,11 @@ class Psfex < Formula
   depends_on "autoconf" => :build
   depends_on "automake" => :build
   depends_on "libtool" => :build
+  # PSFEx consumes FITS_LDAC catalogues produced by SExtractor.
   depends_on "sextractor" => :test
   depends_on "fftw"
   depends_on "openblas"
   depends_on "plplot"
-  # PSFEx consumes FITS_LDAC catalogues produced by SExtractor.
 
   def install
     # The bundled WCS library (src/wcs) uses K&R function definitions, which
