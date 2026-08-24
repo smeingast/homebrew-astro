@@ -71,12 +71,27 @@ without it (configure just reports "Plotting deactivated").
 
 ## Bottles
 
-`scripts/build-bottles.sh` rebuilds bottles into `bottles/`.
-
 Bottle blocks are deliberately **not** present in the formulae. An unreachable
-bottle URL makes `brew install` fail outright — Homebrew does not fall back to
-building from source. Publish the tarballs in `bottles/serve/` to the matching
-GitHub release first, then paste the block from `bottles/bottle-blocks.txt`.
+bottle URL makes `brew install` fail outright — Homebrew does *not* fall back to
+building from source. So publish first, paste second.
+
+```sh
+ROOT_URL_BASE=https://github.com/youruser/homebrew-astro/releases/download \
+  scripts/build-bottles.sh
+```
+
+The script wipes `bottles/` first (so a stale tarball can never be published),
+rebuilds each formula with `--build-bottle`, and regenerates
+`bottles/bottle-blocks.txt` from the fresh receipts. It refuses to run without a
+real `ROOT_URL_BASE`.
+
+`bottles/serve/<formula>/` mirrors the upload target: upload the file in
+`serve/swarp/` to the release tagged `swarp`, and so on. Only once a tarball is
+actually reachable, paste that formula's block from `bottles/bottle-blocks.txt`
+into its `.rb`, directly under the `license` line.
+
+Currently built (arm64_tahoe / macOS 15 on Apple silicon only): swarp 2.41.5,
+psfex 3.24.2, scamp 2.15.0. Other platforms would need their own bottle runs.
 
 ## The C23 build fix
 

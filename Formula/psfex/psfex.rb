@@ -4,6 +4,7 @@ class Psfex < Formula
   url "https://github.com/astromatic/psfex/archive/refs/tags/3.24.2.tar.gz"
   sha256 "e2c94bf60d90e0db52ad4b8baa5d5fceb483eff6a87b35c6fc5a881fccc04af9"
   license "GPL-3.0-or-later"
+
   head "https://github.com/astromatic/psfex.git", branch: "master"
 
   depends_on "autoconf" => :build
@@ -73,14 +74,23 @@ class Psfex < Formula
            "-VERBOSE_TYPE", "QUIET"
     assert_path_exists testpath/"prepsfex.cat"
 
-    # CHECKPLOT_DEV PNG exercises the PLPlot linkage as well as the PSF fit.
+    # This single run covers every linked dependency:
+    #   - OpenBLAS via the PSF fit itself           -> prepsfex.psf
+    #   - FFTW via the homogenisation kernel        -> prepsfex.homo.fits
+    #     (HOMOBASIS_TYPE defaults to NONE, which never enters the FFT path)
+    #   - PLPlot via the PNG check-plot             -> fwhm_prepsfex.png
+    # CHECKPLOT_ANTIALIAS defaults to Y, which shells out to ImageMagick
+    # `convert`; turn it off so the test does not need an undeclared tool.
     system bin/"psfex", "prepsfex.cat",
            "-CHECKIMAGE_TYPE", "NONE",
            "-CHECKPLOT_DEV", "PNG",
            "-CHECKPLOT_TYPE", "FWHM",
            "-CHECKPLOT_NAME", "fwhm",
+           "-CHECKPLOT_ANTIALIAS", "N",
+           "-HOMOBASIS_TYPE", "GAUSS-LAGUERRE",
            "-VERBOSE_TYPE", "QUIET"
     assert_path_exists testpath/"prepsfex.psf"
+    assert_path_exists testpath/"prepsfex.homo.fits"
     # PSFEx names checkplots "<CHECKPLOT_NAME>_<catalogue>.png".
     assert_path_exists testpath/"fwhm_prepsfex.png"
   end

@@ -4,6 +4,7 @@ class Scamp < Formula
   url "https://github.com/astromatic/scamp/archive/refs/tags/v2.15.0.tar.gz"
   sha256 "eac0b0f11d35c5f49109e1cad8911ffb45407a469ec3d25e6cbde457c194baca"
   license "GPL-3.0-or-later"
+
   head "https://github.com/astromatic/scamp.git", branch: "master"
 
   depends_on "autoconf" => :build
@@ -60,11 +61,18 @@ class Scamp < Formula
     # The bundled fixtures make this a fully offline run: the configuration
     # sets ASTREF_CATALOG FILE and points at the local GAIA reference cat.
     # CHECKPLOT_DEV PNG additionally exercises the PLPlot linkage.
+    # The fixture config hardcodes XSL_URL to /usr/share/scamp/scamp.xsl, which
+    # does not exist under Homebrew; point it at the installed stylesheet so the
+    # emitted XML is actually viewable. CHECKPLOT_ANTIALIAS defaults to Y, which
+    # shells out to ImageMagick `convert`; turn it off so the test does not need
+    # an undeclared tool.
     system bin/"scamp", "extra/744331p.cat",
            "-c", "test_integration01.conf",
+           "-XSL_URL", "file://#{pkgshare}/scamp.xsl",
            "-CHECKPLOT_DEV", "PNG",
            "-CHECKPLOT_TYPE", "FGROUPS",
            "-CHECKPLOT_NAME", "fgroups",
+           "-CHECKPLOT_ANTIALIAS", "N",
            "-VERBOSE_TYPE", "QUIET"
 
     assert_path_exists testpath/"extra/744331p.head"

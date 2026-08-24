@@ -1,17 +1,43 @@
 #!/usr/bin/env bash
-# Rebuild bottles for every formula in this tap.
+# Rebuild bottles for every formula in this tap, from a clean slate.
 #
-# Bottles are NOT referenced by the formulae by default: an unreachable
-# bottle URL makes `brew install` fail outright (Homebrew does not fall back
-# to a source build). Only paste a block from bottles/bottle-blocks.txt into
-# a formula after the matching tarball is actually published.
+# Bottles are deliberately NOT referenced by the formulae. An unreachable
+# bottle URL makes `brew install` fail outright with a 404 -- Homebrew does not
+# fall back to a source build. Only paste a block from bottles/bottle-blocks.txt
+# into a formula after the matching tarball is actually published.
+#
+# Usage:
+#   ROOT_URL_BASE=https://github.com/you/homebrew-astro/releases/download \
+#     scripts/build-bottles.sh
 set -euo pipefail
 
 TAP=stefan/astro
-ROOT_URL_BASE="${ROOT_URL_BASE:-https://github.com/<youruser>/homebrew-astro/releases/download}"
-cd "$(dirname "$0")/../bottles"
+FORMULAE=(swarp psfex scamp)
 
-for f in swarp psfex scamp
+if [[ -z ${ROOT_URL_BASE:-} ]]
+then
+  echo "ROOT_URL_BASE is not set." >&2
+  echo "Set it to the base URL the bottles will actually be served from, e.g." >&2
+  echo "  ROOT_URL_BASE=https://github.com/you/homebrew-astro/releases/download \\" >&2
+  echo "    scripts/build-bottles.sh" >&2
+  exit 1
+fi
+
+if [[ ${ROOT_URL_BASE} == *"<"*">"* || ${ROOT_URL_BASE} == *YOURUSER* ]]
+then
+  echo "ROOT_URL_BASE still contains a placeholder: ${ROOT_URL_BASE}" >&2
+  exit 1
+fi
+
+here="$(cd "$(dirname "$0")" && pwd)"
+cd "${here}/../bottles"
+
+# Start clean so stale tarballs from an earlier version can never be published.
+rm -rf serve
+rm -f -- *.bottle.tar.gz *.bottle.json
+mkdir -p serve
+
+for f in "${FORMULAE[@]}"
 do
   echo "==> ${f}"
   brew uninstall --force "${f}" >/dev/null 2>&1 || true
@@ -19,11 +45,18 @@ do
   brew bottle --json --no-rebuild --root-url="${ROOT_URL_BASE}/${f}" "${TAP}/${f}"
 done
 
-# Bottles are produced as name--version.tag.bottle.tar.gz but must be served
-# as name-version.tag.bottle.tar.gz. serve/ holds the upload-ready names.
-mkdir -p serve
-for f in *.bottle.tar.gz; do cp "${f}" "serve/${f/--/-}"; done
+# `brew bottle` writes name--version.tag.bottle.tar.gz, but the file must be
+# served as name-version.tag.bottle.tar.gz. serve/ holds the upload-ready names.
+for f in *.bottle.tar.gz
+do
+  cp "${f}" "serve/${f/--/-}"
+done
+
+# Regenerate the paste-ready blocks from the receipts just produced, so
+# bottle-blocks.txt can never describe an older build than serve/ holds.
+"${here}/bottle-blocks.py" "${ROOT_URL_BASE}" "${FORMULAE[@]}" >bottle-blocks.txt
 
 echo
-echo "Upload the files in bottles/serve/ to the matching GitHub release,"
-echo "then paste the corresponding block from bottles/bottle-blocks.txt."
+echo "Bottles:     bottles/serve/"
+echo "Paste-ready: bottles/bottle-blocks.txt"
+echo "Upload the tarballs to their releases BEFORE adding any bottle block."

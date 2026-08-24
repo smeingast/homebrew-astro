@@ -37,11 +37,12 @@ All GPL-3.0-or-later. All autotools + `autogen.sh`, same layout as sextractor.
 ```ruby
 # Bundled WCS library uses K&R definitions, removed in C23.
 # autoconf >= 2.72 selects -std=gnu23 by default.
-ENV.append_to_cflags "-std=gnu17"
+ENV.append "CFLAGS", "-std=gnu17"
 ```
 CFLAGS lands after `CC=... -std=gnu23` on the command line, so the later `-std` wins. Verified.
-Alternative considered and rejected: patching ~4 files of K&R source (invasive, breaks on upstream bump);
-setting `ac_cv_prog_cc_c23=no` (relies on autoconf-internal cache variable names).
+`ENV.append "CFLAGS", ...` is the public SharedEnvExtension API and confines the override to C.
+Alternatives considered and rejected: patching ~4 files of K&R source (invasive, breaks on upstream
+bump); setting `ac_cv_prog_cc_c23=no` (relies on autoconf-internal cache variable names).
 
 ## 3. Per-formula specification
 
@@ -71,7 +72,7 @@ test: **corrected** — upstream `tests/` is NOT network-dependent. `test_integr
 
 ### sextractor
 Two tracks:
-1. Upstream: open a homebrew-core PR adding `ENV.append_to_cflags "-std=gnu17"`. This is a
+1. Upstream: open a homebrew-core PR adding `ENV.append "CFLAGS", "-std=gnu17"`. This is a
    genuine bug fix (source builds are currently broken for everyone).
 2. ~~Local tap formula~~ **DROPPED.** Tap-qualifying the name only disambiguates *lookup*; a tap
    `sextractor` shares the Cellar rack `/opt/homebrew/Cellar/sextractor` with the core formula and
