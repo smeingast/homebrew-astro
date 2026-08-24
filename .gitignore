@@ -1,0 +1,3 @@
+bottles/*.bottle.tar.gz
+bottles/*.bottle.json
+bottles/serve/

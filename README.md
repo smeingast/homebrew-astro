@@ -1,0 +1,78 @@
+# stefan/astro — Homebrew tap for Astromatic software
+
+Formulae for the [Astromatic](https://www.astromatic.net) astronomical toolchain.
+
+| formula | stable | HEAD | notes |
+|---|---|---|---|
+| `swarp` | 2.41.5 | 2.42.0 (master) | stable release is from 2021; `--HEAD` is 28 commits newer |
+| `psfex` | 3.24.2 | master | |
+| `scamp` | 2.15.0 | 2.15.1dev (master) | |
+
+SExtractor itself is **not** shipped here — it already exists in homebrew-core.
+See `upstream/homebrew-core/` for a fix to that formula.
+
+## Install
+
+```sh
+brew tap stefan/astro                 # or symlink this repo, see below
+brew install stefan/astro/swarp
+brew install stefan/astro/psfex
+brew install stefan/astro/scamp
+```
+
+### Latest git master instead of the tagged release
+
+```sh
+brew install --HEAD stefan/astro/scamp
+brew upgrade --fetch-HEAD stefan/astro/scamp   # refresh it later
+```
+
+A formula's stable and HEAD builds both live in the Cellar, but only one can be
+linked at a time. To switch:
+
+```sh
+brew unlink scamp && brew install --HEAD stefan/astro/scamp
+brew unlink scamp && brew install stefan/astro/scamp
+```
+
+`--HEAD` is never automatic; a plain `brew install`/`brew upgrade` stays on the
+tagged release.
+
+## Developing this tap locally
+
+Homebrew only loads formulae from a tap, so symlink this repo into place:
+
+```sh
+ln -sfn "$PWD" "$(brew --repository)/Library/Taps/stefan/homebrew-astro"
+```
+
+Then the usual loop:
+
+```sh
+brew install --build-from-source stefan/astro/<formula>
+brew test stefan/astro/<formula>
+brew audit --strict --online stefan/astro/<formula>
+brew linkage --test stefan/astro/<formula>
+```
+
+## Bottles
+
+`scripts/build-bottles.sh` rebuilds bottles into `bottles/`.
+
+Bottle blocks are deliberately **not** present in the formulae. An unreachable
+bottle URL makes `brew install` fail outright — Homebrew does not fall back to
+building from source. Publish the tarballs in `bottles/serve/` to the matching
+GitHub release first, then paste the block from `bottles/bottle-blocks.txt`.
+
+## The C23 build fix
+
+All Astromatic packages vendor an old WCS library (`src/wcs`) that uses K&R
+function definitions. These were removed in C23, and autoconf >= 2.72 selects
+`-std=gnu23` by default, so every one of these packages fails to compile on a
+current Homebrew. Each formula pins the language back with:
+
+```ruby
+ENV.append "CFLAGS", "-std=gnu17"
+```
+
+This affects homebrew-core's `sextractor` too — see `upstream/homebrew-core/`.

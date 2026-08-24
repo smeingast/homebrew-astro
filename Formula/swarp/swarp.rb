@@ -12,9 +12,10 @@ class Swarp < Formula
   depends_on "cfitsio"
 
   def install
-    # Bundled WCS library uses K&R definitions, removed in C23.
-    # autoconf >= 2.72 selects -std=gnu23 by default.
-    ENV.append_to_cflags "-std=gnu17"
+    # The bundled WCS library (src/wcs) uses K&R function definitions, which
+    # were removed in C23. autoconf >= 2.72 selects -std=gnu23 by default, so
+    # pin the language back to C17. Remove once upstream modernises src/wcs.
+    ENV.append "CFLAGS", "-std=gnu17"
 
     system "./autogen.sh"
     system "./configure", "--disable-silent-rules",
@@ -22,13 +23,23 @@ class Swarp < Formula
                           "--with-cfitsio-incdir=#{Formula["cfitsio"].include}",
                           *std_configure_args
     system "make", "install"
+
+    # Upstream installs a man-page *fragment* (swarp.x) into share/man/manx,
+    # which is not a man page and confuses `man`.
+    rm_r(man/"manx") if (man/"manx").exist?
+
     pkgshare.install "test/test.fits"
   end
 
   test do
     cp pkgshare/"test.fits", testpath
     system bin/"swarp", "test.fits", "-IMAGEOUT_NAME", "out.fits",
-                        "-WEIGHTOUT_NAME", "out.weight.fits", "-VERBOSE_TYPE", "QUIET"
+                        "-WEIGHTOUT_NAME", "out.weight.fits",
+                        "-VERBOSE_TYPE", "QUIET"
     assert_path_exists testpath/"out.fits"
+    assert_path_exists testpath/"out.weight.fits"
+
+    # Confirm the co-add is a standard-conforming FITS file.
+    system Formula["cfitsio"].bin/"fitsverify", "-q", "-e", testpath/"out.fits"
   end
 end

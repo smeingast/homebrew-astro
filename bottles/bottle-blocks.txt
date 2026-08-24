@@ -1,0 +1,21 @@
+# Ready-to-paste bottle blocks (generated 2026-08-24)
+# Paste the matching block into the formula AFTER uploading the tarball
+# in bottles/serve/ to the named GitHub release.
+
+## swarp
+  bottle do
+    root_url "https://github.com/<youruser>/homebrew-astro/releases/download/swarp"
+    sha256 arm64_tahoe: "a64186adfcaeb7531e4b8e3ab472a3649fab3b316bbecef7f693505686b9864b"
+  end
+
+## psfex
+  bottle do
+    root_url "https://github.com/<youruser>/homebrew-astro/releases/download/psfex"
+    sha256 arm64_tahoe: "fdde4bc1f041a6976e3d44999231bad9f5174d5b7b646d2bfde652c7d9048db9"
+  end
+
+## scamp
+  bottle do
+    root_url "https://github.com/<youruser>/homebrew-astro/releases/download/scamp"
+    sha256 arm64_tahoe: "f031640fa64664bdc088f8471c74c0cacf121a3f0c64b65c120b5c523019007a"
+  end
