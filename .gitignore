@@ -5,3 +5,7 @@ bottles/*.bottle.tar.gz
 bottles/*.bottle.json
 bottles/bottle-blocks.txt
 bottles/serve/
+
+# Python bytecode
+__pycache__/
+*.pyc
