@@ -44,7 +44,7 @@ cd "${here}/../bottles"
 
 # Start clean so stale tarballs from an earlier version can never be published.
 rm -rf serve
-rm -f -- *.bottle.tar.gz *.bottle.json
+rm -f -- *.bottle.tar.gz *.bottle.json bottle-blocks.txt
 mkdir -p serve
 
 for f in "${FORMULAE[@]}"
