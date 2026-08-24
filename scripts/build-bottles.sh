@@ -23,7 +23,9 @@ then
   exit 1
 fi
 
-if [[ ${ROOT_URL_BASE} == *"<"*">"* || ${ROOT_URL_BASE} == *YOURUSER* ]]
+# Lowercased via tr: ${VAR,,} needs bash 4, and macOS still ships bash 3.2.
+root_url_lc="$(printf '%s' "${ROOT_URL_BASE}" | tr '[:upper:]' '[:lower:]')"
+if [[ ${ROOT_URL_BASE} == *"<"*">"* || ${root_url_lc} == *youruser* ]]
 then
   echo "ROOT_URL_BASE still contains a placeholder: ${ROOT_URL_BASE}" >&2
   exit 1
@@ -46,10 +48,13 @@ do
 done
 
 # `brew bottle` writes name--version.tag.bottle.tar.gz, but the file must be
-# served as name-version.tag.bottle.tar.gz. serve/ holds the upload-ready names.
+# served as name-version.tag.bottle.tar.gz. root_url ends in /<formula>, so
+# serve/<formula>/ mirrors exactly what to upload to that formula's release.
 for f in *.bottle.tar.gz
 do
-  cp "${f}" "serve/${f/--/-}"
+  name="${f%%--*}"
+  mkdir -p "serve/${name}"
+  cp "${f}" "serve/${name}/${f/--/-}"
 done
 
 # Regenerate the paste-ready blocks from the receipts just produced, so

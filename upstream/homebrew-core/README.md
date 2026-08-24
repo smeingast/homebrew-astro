@@ -18,7 +18,7 @@ supported platform, so the source path is rarely exercised. It still breaks
 `--build-from-source`, unsupported platforms, and any future bottle rebuild on
 a machine with a newer autoconf.
 
-Verified on macOS 15 (arm64), Homebrew 6.0.18, autoconf 2.73.
+Verified on macOS 26 Tahoe (arm64), Homebrew 6.0.18, autoconf 2.73.
 
 ## Fix
 

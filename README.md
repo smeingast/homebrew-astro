@@ -90,7 +90,11 @@ real `ROOT_URL_BASE`.
 actually reachable, paste that formula's block from `bottles/bottle-blocks.txt`
 into its `.rb`, directly under the `license` line.
 
-Currently built (arm64_tahoe / macOS 15 on Apple silicon only): swarp 2.41.5,
+Everything under `bottles/` is generated and git-ignored — it is tied to one
+`ROOT_URL_BASE` and one build, so a checked-in copy would go stale silently.
+Run the script when you are ready to publish.
+
+Currently built (arm64_tahoe / macOS 26 Tahoe on Apple silicon only): swarp 2.41.5,
 psfex 3.24.2, scamp 2.15.0. Other platforms would need their own bottle runs.
 
 ## The C23 build fix

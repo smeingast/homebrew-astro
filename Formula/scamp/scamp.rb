@@ -54,6 +54,17 @@ class Scamp < Formula
     (pkgshare/"tests").install "tests/test_integration01.conf"
   end
 
+  def caveats
+    <<~EOS
+      PNG and JPEG check-plots are anti-aliased by shelling out to ImageMagick's
+      `convert`, which is not a dependency of this formula. Without it the plot
+      is still written, but oversized and not anti-aliased. Either install it:
+        brew install imagemagick
+      or turn anti-aliasing off:
+        -CHECKPLOT_ANTIALIAS N
+    EOS
+  end
+
   test do
     cp_r pkgshare/"tests/extra", testpath
     cp pkgshare/"tests/test_integration01.conf", testpath

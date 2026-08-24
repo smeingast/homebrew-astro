@@ -49,6 +49,17 @@ class Psfex < Formula
     # (dist_pkgdata_DATA), so it must not be installed a second time here.
   end
 
+  def caveats
+    <<~EOS
+      PNG and JPEG check-plots are anti-aliased by shelling out to ImageMagick's
+      `convert`, which is not a dependency of this formula. Without it the plot
+      is still written, but oversized and not anti-aliased. Either install it:
+        brew install imagemagick
+      or turn anti-aliasing off:
+        -CHECKPLOT_ANTIALIAS N
+    EOS
+  end
+
   test do
     cp Dir[Formula["sextractor"].pkgshare/"tests/galaxies*.fits"], testpath
     cp pkgshare/"prepsfex.sex", testpath

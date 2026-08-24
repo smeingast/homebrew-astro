@@ -10,6 +10,9 @@ import json
 import os
 import sys
 
+# Homebrew omits `cellar:` when the bottle is tied to a standard prefix.
+DEFAULT_CELLARS = ("/opt/homebrew/Cellar", "/usr/local/Cellar", "/home/linuxbrew/.linuxbrew/Cellar")
+
 
 def render(name: str, root_url_base: str) -> str:
     receipts = sorted(glob.glob(f"{name}--*.bottle.json"))
@@ -21,9 +24,19 @@ def render(name: str, root_url_base: str) -> str:
     with open(receipts[0]) as fh:
         entry = next(iter(json.load(fh).values()))
 
+    bottle = entry["bottle"]
     lines = ["  bottle do", f'    root_url "{root_url_base}/{name}"']
-    for tag, info in sorted(entry["bottle"]["tags"].items()):
-        lines.append(f'    sha256 {tag}: "{info["sha256"]}"')
+    for tag, info in sorted(bottle["tags"].items()):
+        # `cellar` may be per-tag or shared. A symbolic value (:any /
+        # :any_skip_relocation) or a non-default prefix must be carried into
+        # the block, or Homebrew will assume the bottle is prefix-locked.
+        cellar = info.get("cellar", bottle.get("cellar"))
+        prefix = ""
+        if cellar in ("any", "any_skip_relocation"):
+            prefix = f"cellar: :{cellar}, "
+        elif cellar and cellar not in DEFAULT_CELLARS:
+            prefix = f'cellar: "{cellar}", '
+        lines.append(f'    sha256 {prefix}{tag}: "{info["sha256"]}"')
     lines.append("  end")
     return "\n".join(lines)
 

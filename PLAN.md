@@ -122,6 +122,6 @@ so `--HEAD` is the more useful default there.
 - The `-std=gnu17` pin is a workaround, not a fix, and it is **unconditional — including for
   `--HEAD` builds**. If upstream ever adopts C23 features the pin becomes the failure rather than
   the cure. Track upstream; drop or condition the pin once `src/wcs` is modernised.
-- **Verification is single-platform**: everything below was tested only on macOS 15 arm64 with one
+- **Verification is single-platform**: everything below was tested only on macOS 26 Tahoe arm64 with one
   toolchain. Linux and Intel macOS are untested. The formulae carry no platform restriction, so
   that support is implied but unproven. CI would be needed to make the claim honest.

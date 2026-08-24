@@ -1,3 +1,7 @@
+# Bottle build artifacts. Regenerate with scripts/build-bottles.sh; they are
+# tied to a specific ROOT_URL_BASE and build, so a checked-in copy would go
+# stale silently.
 bottles/*.bottle.tar.gz
 bottles/*.bottle.json
+bottles/bottle-blocks.txt
 bottles/serve/
