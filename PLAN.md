@@ -110,8 +110,10 @@ so `--HEAD` is the more useful default there.
   `--with-plplot-libdir/-incdir` (as all formulae do) makes the pkg-config path unreachable.
   Detection is deterministic. PLPlot linkage is now verified *functionally* instead of assumed:
   both the psfex and scamp tests render a PNG check-plot and assert the file exists.
-- **plplot dependency weight**: optional; it only enables QA check-plots. It is genuinely useful for
-  scamp/psfex diagnostics. Decide explicitly whether to make it a hard dep.
+- **plplot dependency weight**: DECIDED — hard dependency. It enables the check-plots that are the
+  normal way to inspect an astrometric solution or PSF model, and Homebrew no longer supports
+  per-formula build options, so it is all-or-nothing. Cost: ~35 transitive packages
+  (cairo/pango/glib/X11). Documented in README with instructions to strip it if unwanted.
 - **openblas header migration**: homebrew-core currently ships headers in `include/`, not
   `include/openblas`. Keep the fallback shim so a future migration does not break the build.
 - **No bottles**: every install compiles from source (~15 s each). Acceptable for a personal tap.

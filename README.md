@@ -55,6 +55,20 @@ brew audit --strict --online stefan/astro/<formula>
 brew linkage --test stefan/astro/<formula>
 ```
 
+## A note on PLPlot
+
+`scamp` and `psfex` depend on `plplot`, which is what produces their diagnostic
+check-plots (`CHECKPLOT_TYPE`). Those plots are the normal way to inspect an
+astrometric solution or a PSF model, so they are treated as core functionality
+here rather than an extra.
+
+The cost is install weight: `plplot` drags in cairo/pango/glib/X11 and friends,
+about 35 packages in total. Homebrew no longer supports per-formula build
+options, so this is all-or-nothing. If you never look at check-plots, drop
+`depends_on "plplot"` and the `--enable-plplot`/`--with-plplot-*` configure
+flags from the formula and rebuild; SCAMP and PSFEx both build and run fine
+without it (configure just reports "Plotting deactivated").
+
 ## Bottles
 
 `scripts/build-bottles.sh` rebuilds bottles into `bottles/`.
