@@ -24,9 +24,6 @@ class Sextractor < Formula
   depends_on "openblas"
 
   def install
-    # The bundled WCS library (src/wcs) uses K&R function definitions, which
-    # were removed in C23. autoconf >= 2.72 selects -std=gnu23 by default,
-    # which breaks `--build-from-source`. Pin the language back to C17.
     ENV.append "CFLAGS", "-std=gnu17"
 
     openblas = Formula["openblas"]
