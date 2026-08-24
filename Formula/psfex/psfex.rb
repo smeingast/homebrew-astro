@@ -13,6 +13,10 @@ class Psfex < Formula
   # PSFEx consumes FITS_LDAC catalogues produced by SExtractor.
   depends_on "sextractor" => :test
   depends_on "fftw"
+  # PNG/JPEG check-plots are anti-aliased by shelling out to ImageMagick's
+  # `convert`; CHECKPLOT_ANTIALIAS defaults to Y, so this is a default-path
+  # runtime dependency, not an optional extra.
+  depends_on "imagemagick"
   depends_on "openblas"
   depends_on "plplot"
 
@@ -49,17 +53,6 @@ class Psfex < Formula
     # (dist_pkgdata_DATA), so it must not be installed a second time here.
   end
 
-  def caveats
-    <<~EOS
-      PNG and JPEG check-plots are anti-aliased by shelling out to ImageMagick's
-      `convert`, which is not a dependency of this formula. Without it the plot
-      is still written, but oversized and not anti-aliased. Either install it:
-        brew install imagemagick
-      or turn anti-aliasing off:
-        -CHECKPLOT_ANTIALIAS N
-    EOS
-  end
-
   test do
     cp Dir[Formula["sextractor"].pkgshare/"tests/galaxies*.fits"], testpath
     cp pkgshare/"prepsfex.sex", testpath
@@ -90,14 +83,13 @@ class Psfex < Formula
     #   - FFTW via the homogenisation kernel        -> prepsfex.homo.fits
     #     (HOMOBASIS_TYPE defaults to NONE, which never enters the FFT path)
     #   - PLPlot via the PNG check-plot             -> fwhm_prepsfex.png
-    # CHECKPLOT_ANTIALIAS defaults to Y, which shells out to ImageMagick
-    # `convert`; turn it off so the test does not need an undeclared tool.
+    # CHECKPLOT_ANTIALIAS is left at its default (Y), so the check-plot also
+    # exercises the ImageMagick `convert` hand-off.
     system bin/"psfex", "prepsfex.cat",
            "-CHECKIMAGE_TYPE", "NONE",
            "-CHECKPLOT_DEV", "PNG",
            "-CHECKPLOT_TYPE", "FWHM",
            "-CHECKPLOT_NAME", "fwhm",
-           "-CHECKPLOT_ANTIALIAS", "N",
            "-HOMOBASIS_TYPE", "GAUSS-LAGUERRE",
            "-VERBOSE_TYPE", "QUIET"
     assert_path_exists testpath/"prepsfex.psf"

@@ -10,8 +10,22 @@ import json
 import os
 import sys
 
-# Homebrew omits `cellar:` when the bottle is tied to a standard prefix.
-DEFAULT_CELLARS = ("/opt/homebrew/Cellar", "/usr/local/Cellar", "/home/linuxbrew/.linuxbrew/Cellar")
+# Homebrew omits `cellar:` only when the bottle is tied to the default prefix
+# *for that tag*. The default differs per platform, so this has to be resolved
+# per tag -- treating every standard prefix as default for every tag would drop
+# a meaningful `cellar:` (e.g. /usr/local/Cellar on an arm64_* bottle).
+LINUX_CELLAR = "/home/linuxbrew/.linuxbrew/Cellar"
+ARM_MACOS_CELLAR = "/opt/homebrew/Cellar"
+INTEL_MACOS_CELLAR = "/usr/local/Cellar"
+
+
+def default_cellar_for(tag: str) -> str:
+    """Return the prefix Homebrew assumes when a bottle block omits `cellar:`."""
+    if tag.endswith("_linux"):
+        return LINUX_CELLAR
+    if tag.startswith("arm64_"):
+        return ARM_MACOS_CELLAR
+    return INTEL_MACOS_CELLAR
 
 
 def render(name: str, root_url_base: str) -> str:
@@ -34,7 +48,7 @@ def render(name: str, root_url_base: str) -> str:
         prefix = ""
         if cellar in ("any", "any_skip_relocation"):
             prefix = f"cellar: :{cellar}, "
-        elif cellar and cellar not in DEFAULT_CELLARS:
+        elif cellar and cellar != default_cellar_for(tag):
             prefix = f'cellar: "{cellar}", '
         lines.append(f'    sha256 {prefix}{tag}: "{info["sha256"]}"')
     lines.append("  end")

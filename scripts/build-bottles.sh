@@ -7,8 +7,9 @@
 # into a formula after the matching tarball is actually published.
 #
 # Usage:
-#   ROOT_URL_BASE=https://github.com/you/homebrew-astro/releases/download \
+#   ROOT_URL_BASE=https://github.com/OWNER/homebrew-astro/releases/download \
 #     scripts/build-bottles.sh
+# where OWNER is your actual GitHub account.
 set -euo pipefail
 
 TAP=stefan/astro
@@ -18,20 +19,27 @@ if [[ -z ${ROOT_URL_BASE:-} ]]
 then
   echo "ROOT_URL_BASE is not set." >&2
   echo "Set it to the base URL the bottles will actually be served from, e.g." >&2
-  echo "  ROOT_URL_BASE=https://github.com/you/homebrew-astro/releases/download \\" >&2
+  echo "  ROOT_URL_BASE=https://github.com/OWNER/homebrew-astro/releases/download \\" >&2
   echo "    scripts/build-bottles.sh" >&2
   exit 1
 fi
 
 # Lowercased via tr: ${VAR,,} needs bash 4, and macOS still ships bash 3.2.
 root_url_lc="$(printf '%s' "${ROOT_URL_BASE}" | tr '[:upper:]' '[:lower:]')"
-if [[ ${ROOT_URL_BASE} == *"<"*">"* || ${root_url_lc} == *youruser* ]]
+if [[ ${ROOT_URL_BASE} == *"<"*">"* ||
+      ${root_url_lc} == *youruser* ||
+      ${root_url_lc} == *//github.com/you/* ||
+      ${root_url_lc} == *//github.com/owner/* ||
+      ${root_url_lc} == *example.com* ]]
 then
   echo "ROOT_URL_BASE still contains a placeholder: ${ROOT_URL_BASE}" >&2
   exit 1
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"
+# bottles/ holds only generated output and is git-ignored, so a fresh clone
+# will not have it yet.
+mkdir -p "${here}/../bottles"
 cd "${here}/../bottles"
 
 # Start clean so stale tarballs from an earlier version can never be published.
