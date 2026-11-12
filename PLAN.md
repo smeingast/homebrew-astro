@@ -72,12 +72,13 @@ test: **corrected** — upstream `tests/` is NOT network-dependent. `test_integr
 
 ### sextractor
 Two tracks:
-1. Upstream: open a homebrew-core PR adding `ENV.append "CFLAGS", "-std=gnu17"`. This is a
-   genuine bug fix (source builds are currently broken for everyone).
+1. ~~Upstream: open a homebrew-core PR adding `ENV.append "CFLAGS", "-std=gnu17"`.~~
+   **RESOLVED UPSTREAM.** homebrew-core merged its own C23 backport (Homebrew/homebrew-core#311003,
+   2026-09-15), then moved to sextractor 2.29.0. Our drafted PR was never sent and has been removed.
 2. ~~Local tap formula~~ **DROPPED.** Tap-qualifying the name only disambiguates *lookup*; a tap
    `sextractor` shares the Cellar rack `/opt/homebrew/Cellar/sextractor` with the core formula and
    the two cannot be installed simultaneously. Not worth the footgun. The tap ships swarp/psfex/scamp
-   only; sextractor stays in core and gets the patch above.
+   only; sextractor stays in core.
 
 ## 4. `@latest` / git-master strategy
 Chosen: a `head` block in each formula.
@@ -98,9 +99,8 @@ so `--HEAD` is the more useful default there.
 1. swarp — done, green.
 2. psfex — add formula, verify install/test/audit, verify `--HEAD`.
 3. scamp — same, plus confirm curl detection.
-4. sextractor — homebrew-core PR. PAUSED as of 2026-08-24: patch, commit message and PR
-   body are drafted and committed under `upstream/homebrew-core/`, nothing pushed or opened.
-   See that directory's README for the two open decisions (AI disclosure, local verification).
+4. sextractor — homebrew-core PR. OBSOLETE: fixed upstream in Homebrew/homebrew-core#311003
+   (2026-09-15) before ours was sent. Drafts under `upstream/homebrew-core/` removed; see git history.
 5. Bottles: built locally for arm64_tahoe via `scripts/build-bottles.sh`, verified by pouring them
    from a local HTTP server (`brew install` -> "Pouring", `brew test` -> pass). Bottle blocks are
    staged in `bottles/bottle-blocks.txt` and deliberately NOT active in the formulae, because an

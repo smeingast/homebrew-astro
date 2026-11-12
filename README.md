@@ -9,7 +9,6 @@ Formulae for the [Astromatic](https://www.astromatic.net) astronomical toolchain
 | `scamp` | 2.15.0 | 2.15.1dev (master) | |
 
 SExtractor itself is **not** shipped here — it already exists in homebrew-core.
-See `upstream/homebrew-core/` for a fix to that formula.
 
 ## Install
 
@@ -107,5 +106,3 @@ current Homebrew. Each formula pins the language back with:
 ```ruby
 ENV.append "CFLAGS", "-std=gnu17"
 ```
-
-This affects homebrew-core's `sextractor` too — see `upstream/homebrew-core/`.
