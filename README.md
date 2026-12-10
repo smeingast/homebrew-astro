@@ -1,4 +1,4 @@
-# stefan/astro — Homebrew tap for Astromatic software
+# smeingast/astro — Homebrew tap for Astromatic software
 
 Formulae for the [Astromatic](https://www.astromatic.net) astronomical toolchain.
 
@@ -13,25 +13,26 @@ SExtractor itself is **not** shipped here — it already exists in homebrew-core
 ## Install
 
 ```sh
-brew tap stefan/astro                 # or symlink this repo, see below
-brew install stefan/astro/swarp
-brew install stefan/astro/psfex
-brew install stefan/astro/scamp
+brew tap smeingast/astro                 # or symlink this repo, see below
+brew trust smeingast/astro               # Homebrew >= 7 refuses untrusted taps
+brew install smeingast/astro/swarp
+brew install smeingast/astro/psfex
+brew install smeingast/astro/scamp
 ```
 
 ### Latest git master instead of the tagged release
 
 ```sh
-brew install --HEAD stefan/astro/scamp
-brew upgrade --fetch-HEAD stefan/astro/scamp   # refresh it later
+brew install --HEAD smeingast/astro/scamp
+brew upgrade --fetch-HEAD smeingast/astro/scamp   # refresh it later
 ```
 
 A formula's stable and HEAD builds both live in the Cellar, but only one can be
 linked at a time. To switch:
 
 ```sh
-brew unlink scamp && brew install --HEAD stefan/astro/scamp
-brew unlink scamp && brew install stefan/astro/scamp
+brew unlink scamp && brew install --HEAD smeingast/astro/scamp
+brew unlink scamp && brew install smeingast/astro/scamp
 ```
 
 `--HEAD` is never automatic; a plain `brew install`/`brew upgrade` stays on the
@@ -42,16 +43,18 @@ tagged release.
 Homebrew only loads formulae from a tap, so symlink this repo into place:
 
 ```sh
-ln -sfn "$PWD" "$(brew --repository)/Library/Taps/stefan/homebrew-astro"
+mkdir -p "$(brew --repository)/Library/Taps/smeingast"
+ln -sfn "$PWD" "$(brew --repository)/Library/Taps/smeingast/homebrew-astro"
+brew trust smeingast/astro
 ```
 
 Then the usual loop:
 
 ```sh
-brew install --build-from-source stefan/astro/<formula>
-brew test stefan/astro/<formula>
-brew audit --strict --online stefan/astro/<formula>
-brew linkage --test stefan/astro/<formula>
+brew install --build-from-source smeingast/astro/<formula>
+brew test smeingast/astro/<formula>
+brew audit --strict --online smeingast/astro/<formula>
+brew linkage --test smeingast/astro/<formula>
 ```
 
 ## A note on PLPlot
@@ -75,7 +78,7 @@ bottle URL makes `brew install` fail outright — Homebrew does *not* fall back 
 building from source. So publish first, paste second.
 
 ```sh
-ROOT_URL_BASE=https://github.com/youruser/homebrew-astro/releases/download \
+ROOT_URL_BASE=https://github.com/smeingast/homebrew-astro/releases/download \
   scripts/build-bottles.sh
 ```
 

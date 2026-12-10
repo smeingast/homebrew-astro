@@ -22,14 +22,14 @@ All GPL-3.0-or-later. All autotools + `autogen.sh`, same layout as sextractor.
 
 ### Proof of concept already green
 `Formula/swarp/swarp.rb` written and verified:
-- `brew install --build-from-source stefan/astro/swarp` -> exit 0
-- `brew test stefan/astro/swarp` -> exit 0
-- `brew audit --strict --online stefan/astro/swarp` -> exit 0, no warnings
-- `brew install --HEAD stefan/astro/swarp` -> exit 0, builds 2.42.0 from master
+- `brew install --build-from-source smeingast/astro/swarp` -> exit 0
+- `brew test smeingast/astro/swarp` -> exit 0
+- `brew audit --strict --online smeingast/astro/swarp` -> exit 0, no warnings
+- `brew install --HEAD smeingast/astro/swarp` -> exit 0, builds 2.42.0 from master
 
 ## 1. Tap layout (verified working)
-- The project folder itself IS the tap `stefan/astro`, git-init'ed, and symlinked to
-  `$(brew --repository)/Library/Taps/stefan/homebrew-astro`. Homebrew follows the symlink.
+- The project folder itself IS the tap `smeingast/astro`, git-init'ed, and symlinked to
+  `$(brew --repository)/Library/Taps/smeingast/homebrew-astro`. Homebrew follows the symlink.
 - Homebrew REQUIRES formulae to live in a tap (installing a bare `./foo.rb` path is rejected).
 - Per-package subfolders under `Formula/` are discovered fine: `Formula/swarp/swarp.rb` resolves.
 
@@ -85,7 +85,7 @@ Chosen: a `head` block in each formula.
 ```ruby
 head "https://github.com/astromatic/scamp.git", branch: "master"
 ```
-- `brew install --HEAD stefan/astro/scamp` builds current master.
+- `brew install --HEAD smeingast/astro/scamp` builds current master.
 - `brew upgrade --fetch-HEAD` refreshes it.
 - Stable and HEAD kegs coexist in the Cellar; only one is linked at a time
   (`brew unlink` required to switch — verified).

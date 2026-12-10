@@ -12,7 +12,7 @@
 # where OWNER is your actual GitHub account.
 set -euo pipefail
 
-TAP=stefan/astro
+TAP=smeingast/astro
 FORMULAE=(swarp psfex scamp)
 
 if [[ -z ${ROOT_URL_BASE:-} ]]
