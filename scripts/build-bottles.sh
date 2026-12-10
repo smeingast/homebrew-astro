@@ -13,7 +13,8 @@
 set -euo pipefail
 
 TAP=smeingast/astro
-FORMULAE=(swarp psfex scamp)
+# Dependency order: psfex's test uses this tap's sextractor.
+FORMULAE=(swarp sextractor psfex scamp skymaker stiff)
 
 if [[ -z ${ROOT_URL_BASE:-} ]]
 then
@@ -27,10 +28,10 @@ fi
 # Lowercased via tr: ${VAR,,} needs bash 4, and macOS still ships bash 3.2.
 root_url_lc="$(printf '%s' "${ROOT_URL_BASE}" | tr '[:upper:]' '[:lower:]')"
 if [[ ${ROOT_URL_BASE} == *"<"*">"* ||
-      ${root_url_lc} == *youruser* ||
-      ${root_url_lc} == *//github.com/you/* ||
-      ${root_url_lc} == *//github.com/owner/* ||
-      ${root_url_lc} == *example.com* ]]
+  ${root_url_lc} == *youruser* ||
+  ${root_url_lc} == *//github.com/you/* ||
+  ${root_url_lc} == *//github.com/owner/* ||
+  ${root_url_lc} == *example.com* ]]
 then
   echo "ROOT_URL_BASE still contains a placeholder: ${ROOT_URL_BASE}" >&2
   exit 1
@@ -50,6 +51,8 @@ mkdir -p serve
 for f in "${FORMULAE[@]}"
 do
   echo "==> ${f}"
+  # Bare name on purpose: this also removes homebrew-core's sextractor, which
+  # shares the Cellar rack with this tap's formula.
   brew uninstall --force "${f}" >/dev/null 2>&1 || true
   brew install --build-bottle "${TAP}/${f}"
   brew bottle --json --no-rebuild --root-url="${ROOT_URL_BASE}/${f}" "${TAP}/${f}"

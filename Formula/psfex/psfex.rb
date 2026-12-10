@@ -1,17 +1,22 @@
 class Psfex < Formula
   desc "Model the point spread function of astronomical images"
   homepage "https://www.astromatic.net/software/psfex/"
-  url "https://github.com/astromatic/psfex/archive/refs/tags/3.24.2.tar.gz"
-  sha256 "e2c94bf60d90e0db52ad4b8baa5d5fceb483eff6a87b35c6fc5a881fccc04af9"
+  url "https://github.com/astromatic/psfex/archive/25a586d16ba02d7ac06956e64d4e60ab85ed276c.tar.gz"
+  version "3.24.2.20250327"
+  sha256 "df599a6301b25c438bdadacf84823acc834968042a9e4ca23c3e4ce1b304417d"
   license "GPL-3.0-or-later"
-
   head "https://github.com/astromatic/psfex.git", branch: "master"
+
+  livecheck do
+    skip "Pinned master snapshot; updated by scripts/bump-snapshots.py"
+  end
 
   depends_on "autoconf" => :build
   depends_on "automake" => :build
   depends_on "libtool" => :build
-  # PSFEx consumes FITS_LDAC catalogues produced by SExtractor.
-  depends_on "sextractor" => :test
+  # PSFEx consumes FITS_LDAC catalogues produced by SExtractor. Fully
+  # qualified: a bare "sextractor" resolves to homebrew/core first.
+  depends_on "smeingast/astro/sextractor" => :test
   depends_on "fftw"
   # PNG/JPEG check-plots are anti-aliased by shelling out to ImageMagick's
   # `convert`; CHECKPLOT_ANTIALIAS defaults to Y, so this is a default-path
@@ -20,29 +25,28 @@ class Psfex < Formula
   depends_on "openblas"
   depends_on "plplot"
 
+  deny_network_access!
+
   def install
-    # The bundled WCS library (src/wcs) uses K&R function definitions, which
-    # were removed in C23. autoconf >= 2.72 selects -std=gnu23 by default, so
-    # pin the language back to C17. Remove once upstream modernises src/wcs.
+    # The bundled WCS library still uses K&R function definitions on master
+    # (src/wcs/lin.c:201), which were removed in C23. autoconf >= 2.72 selects
+    # -std=gnu23 by default, so pin the language back to C17.
     ENV.append "CFLAGS", "-std=gnu17"
 
-    openblas = Formula["openblas"]
     # Allow for OpenBLAS migrating its headers into an openblas/ subdirectory.
-    openblas_incdir = openblas.include/"openblas"
-    openblas_incdir = openblas.include unless openblas_incdir.exist?
-
-    plplot = Formula["plplot"]
+    openblas_incdir = formula_opt_include("openblas")/"openblas"
+    openblas_incdir = formula_opt_include("openblas") unless openblas_incdir.exist?
 
     system "./autogen.sh"
     system "./configure", "--disable-silent-rules",
                           "--enable-openblas",
-                          "--with-openblas-libdir=#{openblas.lib}",
+                          "--with-openblas-libdir=#{formula_opt_lib("openblas")}",
                           "--with-openblas-incdir=#{openblas_incdir}",
-                          "--with-fftw-libdir=#{Formula["fftw"].lib}",
-                          "--with-fftw-incdir=#{Formula["fftw"].include}",
+                          "--with-fftw-libdir=#{formula_opt_lib("fftw")}",
+                          "--with-fftw-incdir=#{formula_opt_include("fftw")}",
                           "--enable-plplot",
-                          "--with-plplot-libdir=#{plplot.lib}",
-                          "--with-plplot-incdir=#{plplot.include}/plplot",
+                          "--with-plplot-libdir=#{formula_opt_lib("plplot")}",
+                          "--with-plplot-incdir=#{formula_opt_include("plplot")}/plplot",
                           *std_configure_args
     system "make", "install"
 
@@ -54,7 +58,11 @@ class Psfex < Formula
   end
 
   test do
-    cp Dir[Formula["sextractor"].pkgshare/"tests/galaxies*.fits"], testpath
+    ENV["OMP_NUM_THREADS"] = "2"
+    ENV["OPENBLAS_NUM_THREADS"] = "2"
+
+    sx = formula_opt_prefix("smeingast/astro/sextractor")
+    cp Dir[sx/"share/sextractor/tests/galaxies*.fits"], testpath
     cp pkgshare/"prepsfex.sex", testpath
     cp pkgshare/"default.conv", testpath
 
@@ -71,10 +79,11 @@ class Psfex < Formula
       FLAGS
     PARAM
 
-    system Formula["sextractor"].bin/"sex", "galaxies.fits",
+    system sx/"bin/sex", "galaxies.fits",
            "-c", "prepsfex.sex",
            "-PARAMETERS_NAME", "psfex.param",
            "-CATALOG_NAME", "prepsfex.cat",
+           "-NTHREADS", "2",
            "-VERBOSE_TYPE", "QUIET"
     assert_path_exists testpath/"prepsfex.cat"
 
@@ -91,10 +100,17 @@ class Psfex < Formula
            "-CHECKPLOT_TYPE", "FWHM",
            "-CHECKPLOT_NAME", "fwhm",
            "-HOMOBASIS_TYPE", "GAUSS-LAGUERRE",
+           "-NTHREADS", "2",
            "-VERBOSE_TYPE", "QUIET"
     assert_path_exists testpath/"prepsfex.psf"
     assert_path_exists testpath/"prepsfex.homo.fits"
     # PSFEx names checkplots "<CHECKPLOT_NAME>_<catalogue>.png".
     assert_path_exists testpath/"fwhm_prepsfex.png"
+    # PSFEx ignores the exit status of the `convert` hand-off, which rewrites
+    # the PLPlot PNG in place. PLPlot alone leaves a 720x540 image; only
+    # `convert -geometry 800x600` (CPLOT_DEFRESX/Y) produces 800x600.
+    png = File.binread(testpath/"fwhm_prepsfex.png", 24)
+    assert_equal "\x89PNG\r\n\x1A\n".b, png[0, 8]
+    assert_equal [800, 600], png[16, 8].unpack("NN")
   end
 end

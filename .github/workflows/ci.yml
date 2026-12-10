@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      formulae:
+        description: "Space-separated formulae to build, or 'all'"
+        required: false
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+      OPENBLAS_NUM_THREADS: "2"
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Update Homebrew
+        run: |
+          brew update
+          brew --version
+
+      - name: Tap this checkout
+        run: |
+          T="$(brew --repository)/Library/Taps/smeingast"
+          mkdir -p "$T"
+          ln -sfn "$GITHUB_WORKSPACE" "$T/homebrew-astro"
+          # Homebrew >= 7 refuses to load untrusted taps. Trusting the
+          # repository's own tap on an ephemeral runner is the documented way.
+          brew trust --tap smeingast/astro
+
+      - name: Unit tests and style
+        run: |
+          python3 -m unittest discover -s scripts/tests -v
+          brew style smeingast/astro
+
+      - name: Select formulae
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ github.event.inputs.formulae }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          all="swarp sextractor psfex scamp skymaker stiff"
+          if [[ "$EVENT" == "pull_request" ]]; then
+            changed="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+            echo "Changed files:"; echo "$changed"
+            if grep -qx '.github/workflows/ci.yml' <<<"$changed"; then
+              wanted="$all"
+            else
+              wanted=""
+              for f in $all; do
+                grep -q "^Formula/$f/" <<<"$changed" && wanted="$wanted $f"
+              done
+              # psfex's test runs this tap's sextractor.
+              [[ " $wanted " == *" sextractor "* ]] && wanted="$wanted psfex"
+            fi
+          elif [[ -n "$INPUT" && "$INPUT" != "all" ]]; then
+            wanted="$INPUT"
+          else
+            wanted="$all"
+          fi
+          # Keep the fixed dependency order and drop duplicates/unknowns.
+          selected=""
+          for f in $all; do
+            [[ " $wanted " == *" $f "* ]] && selected="$selected $f"
+          done
+          selected="${selected# }"
+          echo "Selected: ${selected:-<none>}"
+          echo "formulae=$selected" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test, audit, linkage
+        if: steps.select.outputs.formulae != ''
+        env:
+          FORMULAE: ${{ steps.select.outputs.formulae }}
+        run: |
+          ncpu="$(sysctl -n hw.ncpu)"
+          export HOMEBREW_MAKE_JOBS=$(( ncpu < 8 ? ncpu : 8 ))
+          for f in $FORMULAE; do
+            echo "::group::$f"
+            brew install --build-from-source --include-test "smeingast/astro/$f"
+            brew test "smeingast/astro/$f"
+            brew audit --strict --online "smeingast/astro/$f"
+            brew linkage --test "smeingast/astro/$f"
+            echo "::endgroup::"
+          done
+
+      - name: Upload Homebrew logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: homebrew-logs
+          path: ~/Library/Logs/Homebrew
+          if-no-files-found: ignore

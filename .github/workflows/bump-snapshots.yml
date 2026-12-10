@@ -1,0 +1,91 @@
+name: Bump master snapshots
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"  # Mondays 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: bump-snapshots
+  cancel-in-progress: false
+
+env:
+  BRANCH: automation/master-snapshots
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      # With the default GITHUB_TOKEN, CI on the bot's PR waits for a
+      # maintainer to approve the run. An optional BUMP_TOKEN secret (a
+      # fine-grained PAT or App token with Contents and Pull requests
+      # read/write on this repo) makes it run unattended.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ secrets.BUMP_TOKEN || github.token }}
+
+      - name: Bump pins
+        id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python3 scripts/bump-snapshots.py --summary-file "$RUNNER_TEMP/bump.md"
+          rc=$?
+          set -e
+          if [[ $rc -ne 0 ]]; then
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -f "$RUNNER_TEMP/bump.md" ]]; then
+            cat "$RUNNER_TEMP/bump.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "bump-snapshots.py exited $rc without writing a summary." |
+              tee "$RUNNER_TEMP/bump.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Push branch
+        id: push
+        run: |
+          if git diff --quiet -- Formula; then
+            echo "No changes."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          formulae="$(git diff --name-only -- Formula | cut -d/ -f2 | sort -u | tr '\n' ' ')"
+          git switch -C "$BRANCH"
+          git commit -am "Bump master snapshots: ${formulae% }"
+          if git fetch origin "$BRANCH" 2>/dev/null &&
+             git diff --quiet FETCH_HEAD HEAD -- Formula; then
+            echo "Remote branch already has these pins; not pushing."
+          else
+            git push --force origin "HEAD:$BRANCH"
+          fi
+
+      - name: Open or update pull request
+        if: steps.push.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BUMP_TOKEN || github.token }}
+        run: |
+          number="$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')"
+          if [[ -z "$number" ]]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Bump Astromatic master snapshots" \
+              --body-file "$RUNNER_TEMP/bump.md"
+          else
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/bump.md"
+          fi
+
+      - name: Report failures
+        if: steps.bump.outputs.failed == 'true'
+        run: |
+          echo "::error::bump-snapshots.py reported failures; see the job summary."
+          exit 1
