@@ -37,8 +37,14 @@ class Psfex < Formula
     openblas_incdir = formula_opt_include("openblas")/"openblas"
     openblas_incdir = formula_opt_include("openblas") unless openblas_incdir.exist?
 
+    # configure.ac overwrites --with-xsl_url with a path in the versioned keg.
+    # Point the default at the opt path; the flag covers an upstream fix.
+    xsl_url = "file://#{opt_pkgshare}/psfex.xsl"
+    inreplace "configure.ac", /^with_xsl_url=.*$/, "with_xsl_url=\"#{xsl_url}\"", audit_result: false
+
     system "./autogen.sh"
     system "./configure", "--disable-silent-rules",
+                          "--with-xsl_url=#{xsl_url}",
                           "--enable-openblas",
                           "--with-openblas-libdir=#{formula_opt_lib("openblas")}",
                           "--with-openblas-incdir=#{openblas_incdir}",
@@ -61,8 +67,13 @@ class Psfex < Formula
     ENV["OMP_NUM_THREADS"] = "2"
     ENV["OPENBLAS_NUM_THREADS"] = "2"
 
+    assert_match "file://#{opt_pkgshare}/psfex.xsl", shell_output("#{bin}/psfex -dd")
+
+    # Only this tap's sextractor installs the test image.
     sx = formula_opt_prefix("smeingast/astro/sextractor")
-    cp Dir[sx/"share/sextractor/tests/galaxies*.fits"], testpath
+    galaxies = sx/"share/sextractor/tests/galaxies.fits"
+    assert_path_exists galaxies, "install smeingast/astro/sextractor (not homebrew/core's)"
+    cp galaxies, testpath
     cp pkgshare/"prepsfex.sex", testpath
     cp pkgshare/"default.conv", testpath
 
@@ -102,7 +113,11 @@ class Psfex < Formula
            "-HOMOBASIS_TYPE", "GAUSS-LAGUERRE",
            "-NTHREADS", "2",
            "-VERBOSE_TYPE", "QUIET"
-    assert_path_exists testpath/"prepsfex.psf"
+    # The PSF model must come from accepted stars and have a plausible FWHM.
+    cards = File.binread(testpath/"prepsfex.psf").scan(/.{80}/m)
+    keyword = ->(k) { cards.grep(/^#{k}\s*=/).first[10, 20].to_f }
+    assert_operator keyword.call("ACCEPTED"), :>, 0
+    assert_includes 1.0..10.0, keyword.call("PSF_FWHM")
     assert_path_exists testpath/"prepsfex.homo.fits"
     # PSFEx names checkplots "<CHECKPLOT_NAME>_<catalogue>.png".
     assert_path_exists testpath/"fwhm_prepsfex.png"

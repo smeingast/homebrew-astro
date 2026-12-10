@@ -25,8 +25,18 @@ class Sextractor < Formula
     openblas_incdir = formula_opt_include("openblas")/"openblas"
     openblas_incdir = formula_opt_include("openblas") unless openblas_incdir.exist?
 
+    # open_cfitsio() passes an uninitialised status to fits_open_file(), so
+    # tile-compressed (.fz) input fails at random. No match once fixed upstream.
+    inreplace "src/fits/fitscat.c", /^(\s*int status);$/, "\\1 = 0;", audit_result: false
+
+    # configure.ac overwrites --with-xsl_url with a path in the versioned keg.
+    # Point the default at the opt path; the flag covers an upstream fix.
+    xsl_url = "file://#{opt_pkgshare}/sextractor.xsl"
+    inreplace "configure.ac", /^with_xsl_url=.*$/, "with_xsl_url=\"#{xsl_url}\"", audit_result: false
+
     system "./autogen.sh"
     system "./configure", "--disable-silent-rules",
+                          "--with-xsl_url=#{xsl_url}",
                           "--enable-openblas",
                           "--with-openblas-libdir=#{formula_opt_lib("openblas")}",
                           "--with-openblas-incdir=#{openblas_incdir}",
@@ -52,28 +62,52 @@ class Sextractor < Formula
     ENV["OMP_NUM_THREADS"] = "2"
     ENV["OPENBLAS_NUM_THREADS"] = "2"
 
+    assert_match "file://#{opt_pkgshare}/sextractor.xsl", shell_output("#{bin}/sex -dd")
+
     # default.sex, default.param and default.psf are picked up from the cwd.
     # default.param requests XMODEL_IMAGE, MAG_MODEL and SPREAD_MODEL, so the
-    # model-fitting path (FFTW + OpenBLAS) runs.
+    # model-fitting path (FFTW + OpenBLAS) runs. default.sex sets
+    # WEIGHT_TYPE NONE, which would ignore the weight map.
     cp_r Dir[pkgshare/"tests/*"], testpath
-    common = ["-WEIGHT_IMAGE", "galaxies.weight.fits",
+    common = ["-WEIGHT_TYPE", "MAP_WEIGHT",
+              "-WEIGHT_IMAGE", "galaxies.weight.fits",
               "-STARNNW_NAME", "#{pkgshare}/default.nnw",
               "-NTHREADS", "2",
               "-VERBOSE_TYPE", "QUIET"]
+    ascii = ["-CATALOG_TYPE", "ASCII_HEAD", "-WRITE_XML", "N"]
 
-    system bin/"sex", "galaxies.fits", *common,
-           "-CATALOG_TYPE", "ASCII_HEAD",
-           "-CATALOG_NAME", "galaxies.txt",
-           "-WRITE_XML", "N"
-    lines = (testpath/"galaxies.txt").read.lines
-    col = lines.grep(/\bXMODEL_IMAGE\b/).first.split[1].to_i - 1
-    rows = lines.reject { |l| l.start_with?("#") || l.strip.empty? }
+    # Rows of an ASCII_HEAD catalogue, restricted to the named columns.
+    read_cat = lambda do |file, names|
+      lines = (testpath/file).read.lines
+      cols = names.map { |n| lines.grep(/^#\s+\d+\s+#{n}\s/).first.split[1].to_i - 1 }
+      lines.reject { |l| l.start_with?("#") || l.strip.empty? }
+           .map { |l| l.split.values_at(*cols).map { |v| Float(v) } }
+    end
+
+    system bin/"sex", "galaxies.fits", *common, *ascii, "-CATALOG_NAME", "galaxies.txt"
+    rows = read_cat.call("galaxies.txt", %w[X_IMAGE Y_IMAGE XMODEL_IMAGE YMODEL_IMAGE])
     refute_empty rows
-    assert(rows.all? { |r| Float(r.split[col]).finite? })
+    # Model positions must lie on the 1024x1024 image (a few objects at the
+    # edge fall just outside) and close to the isophotal positions.
+    assert(rows.flat_map { |r| r[2, 2] }.all? { |v| v.positive? && v < 1040 })
+    offsets = rows.map { |x, y, xm, ym| Math.hypot(xm - x, ym - y) }.sort
+    assert_operator offsets[offsets.size / 2], :<, 1.0
+
+    # fpack-compressed input is read through CFITSIO. Rice compression of the
+    # 16-bit image is lossless, so the detections must not change. The weight
+    # map stays uncompressed: 8-bit tile-compressed images (ZBITPIX = 8) are
+    # misread as binary tables upstream.
+    system formula_opt_bin("cfitsio")/"fpack", "galaxies.fits"
+    (testpath/"xy.param").write "X_IMAGE\nY_IMAGE\n"
+    system bin/"sex", "galaxies.fits.fz", *common, *ascii,
+           "-PARAMETERS_NAME", "xy.param",
+           "-CATALOG_NAME", "fz.txt"
+    assert_equal rows.map { |r| r[0, 2] }.sort, read_cat.call("fz.txt", %w[X_IMAGE Y_IMAGE]).sort
 
     # Default FITS_LDAC output plus the XML report, read back with ldactoasc.
     system bin/"sex", "galaxies.fits", *common, "-CATALOG_NAME", "galaxies.cat"
     assert_path_exists testpath/"sex.xml"
-    refute_empty shell_output("#{bin}/ldactoasc galaxies.cat").lines.reject { |l| l.start_with?("#") }
+    ldac = shell_output("#{bin}/ldactoasc galaxies.cat").lines
+    refute_empty ldac.reject { |l| l.start_with?("#") || l.strip.empty? }
   end
 end

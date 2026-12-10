@@ -32,8 +32,14 @@ class Scamp < Formula
     openblas_incdir = formula_opt_include("openblas")/"openblas"
     openblas_incdir = formula_opt_include("openblas") unless openblas_incdir.exist?
 
+    # configure.ac overwrites --with-xsl_url with a path in the versioned keg.
+    # Point the default at the opt path; the flag covers an upstream fix.
+    xsl_url = "file://#{opt_pkgshare}/scamp.xsl"
+    inreplace "configure.ac", /^with_xsl_url=.*$/, "with_xsl_url=\"#{xsl_url}\"", audit_result: false
+
     system "./autogen.sh"
     system "./configure", "--disable-silent-rules",
+                          "--with-xsl_url=#{xsl_url}",
                           "--enable-openblas",
                           "--with-openblas-libdir=#{formula_opt_lib("openblas")}",
                           "--with-openblas-incdir=#{openblas_incdir}",
@@ -61,6 +67,8 @@ class Scamp < Formula
     ENV["OMP_NUM_THREADS"] = "2"
     ENV["OPENBLAS_NUM_THREADS"] = "2"
 
+    assert_match "file://#{opt_pkgshare}/scamp.xsl", shell_output("#{bin}/scamp -dd")
+
     cp_r pkgshare/"tests/extra", testpath
     cp pkgshare/"tests/test_integration01.conf", testpath
 
@@ -73,7 +81,7 @@ class Scamp < Formula
     # default (Y), so the plot also exercises the ImageMagick hand-off.
     system bin/"scamp", "extra/744331p.cat",
            "-c", "test_integration01.conf",
-           "-XSL_URL", "file://#{pkgshare}/scamp.xsl",
+           "-XSL_URL", "file://#{opt_pkgshare}/scamp.xsl",
            "-CHECKPLOT_DEV", "PNG",
            "-CHECKPLOT_TYPE", "FGROUPS",
            "-CHECKPLOT_NAME", "fgroups",
@@ -81,7 +89,11 @@ class Scamp < Formula
            "-VERBOSE_TYPE", "QUIET"
 
     assert_path_exists testpath/"extra/744331p.head"
-    assert_match "CRVAL1", (testpath/"extra/744331p.head").read
+    # Every extension must be matched to the reference catalogue, with an
+    # astrometric RMS above zero and below 1 arcsec.
+    rms = (testpath/"extra/744331p.head").read.scan(/^ASTRRMS[12]\s*=\s*(\S+)/).flatten.map { |v| Float(v) }
+    refute_empty rms
+    assert(rms.all? { |v| v.positive? && v < 1.0 / 3600 })
     assert_path_exists testpath/"test_integration01.xml"
     assert_path_exists testpath/"fgroups_1.png"
     # SCAMP ignores the exit status of the ImageMagick hand-off, which rewrites

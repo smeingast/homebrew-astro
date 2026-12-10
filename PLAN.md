@@ -16,7 +16,7 @@ Bottle tag is now `arm64_golden_gate`. Homebrew 7 refuses untrusted taps until
   `head` stays for live master. `livecheck` is `skip` (the bump script owns updates).
 - **sextractor is shipped again, under the same name as homebrew-core's.** This reverses the
   earlier "DROPPED" decision below; it is the user's decision. The rack collision is accepted and
-  documented (README "SExtractor"): only one provider can be installed at a time.
+  documented in README.md ("SExtractor"): only one provider can be installed at a time.
   `depends_on "smeingast/astro/sextractor" => :test` in psfex selects this tap's formula;
   `brew deps --include-test smeingast/astro/psfex` lists `smeingast/astro/sextractor`, and the
   psfex test runs `/opt/homebrew/opt/sextractor/bin/sex`. Qualification does not create a separate
@@ -225,7 +225,7 @@ so `--HEAD` is the more useful default there.
 - **plplot dependency weight**: DECIDED — hard dependency. It enables the check-plots that are the
   normal way to inspect an astrometric solution or PSF model, and Homebrew no longer supports
   per-formula build options, so it is all-or-nothing. Cost: ~35 transitive packages
-  (cairo/pango/glib/X11). Documented in README with instructions to strip it if unwanted.
+  (cairo/pango/glib/X11). The README states the cost.
 - **openblas header migration**: homebrew-core currently ships headers in `include/`, not
   `include/openblas`. Keep the fallback shim so a future migration does not break the build.
 - **No bottles**: every install compiles from source (~15 s each). Acceptable for a personal tap.
@@ -237,3 +237,26 @@ so `--HEAD` is the more useful default there.
 - **Verification is single-platform**: everything below was tested only on macOS 26 Tahoe arm64 with one
   toolchain. Linux and Intel macOS are untested. The formulae carry no platform restriction, so
   that support is implied but unproven. CI would be needed to make the claim honest.
+
+## 7. Review round (2026-12-10)
+
+Codex and Gemini reviewed commit a0a98c1 independently. Neither found a blocker. The first CI run on
+the `macos-26` runner passed for all six formulae in about 8 minutes, which also settles the
+single-platform risk above for macOS 26 arm64.
+
+Formula changes: an initialized CFITSIO status in sextractor, swarp and skymaker (before, reading
+`.fz` input failed at random with status 117, 118, 120 or 122), and an `XSL_URL` default on the opt
+path instead of the versioned keg. The tests are stricter: weighted extraction and an `.fz` run that
+must match the uncompressed catalog in sextractor, PSF quality keywords in psfex, astrometric RMS in
+scamp, a pixel check in skymaker, an `.fz` co-add in swarp, and decoded LZW, JPEG and DEFLATE output
+in stiff. Tile-compressed 8-bit images still fail in sextractor (see MAINTAINING.md).
+
+Script changes: the bump script now reports a malformed formula instead of skipping it, fails when
+it finds no formulae, removes a `revision` line on a bump, and parses a two-argument `AC_INIT`
+(33 unit tests). The bump workflow pushes only when the branch content differs and edits the pull
+request only after a push. CI rejects unknown formula names on manual dispatch and no longer cancels
+runs on `main`. `bottle-blocks.py` is gone; `build-bottles.sh` lets `brew bottle --merge` write the
+blocks and stops if an uninstall fails.
+
+One review claim did not hold: GitHub's documentation says pull requests opened with `GITHUB_TOKEN`
+do get CI runs, which wait for approval, so the documented `BUMP_TOKEN` option stays as it is.

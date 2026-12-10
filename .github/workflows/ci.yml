@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push to a PR supersedes the old run; runs on main all finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -46,7 +47,7 @@ jobs:
           ln -sfn "$GITHUB_WORKSPACE" "$T/homebrew-astro"
           # Homebrew >= 7 refuses to load untrusted taps. Trusting the
           # repository's own tap on an ephemeral runner is the documented way.
-          brew trust --tap smeingast/astro
+          brew trust smeingast/astro
 
       - name: Unit tests and style
         run: |
@@ -76,10 +77,16 @@ jobs:
             fi
           elif [[ -n "$INPUT" && "$INPUT" != "all" ]]; then
             wanted="$INPUT"
+            for f in $wanted; do
+              if [[ " $all " != *" $f "* ]]; then
+                echo "::error::Unknown formula: $f (known: $all)"
+                exit 1
+              fi
+            done
           else
             wanted="$all"
           fi
-          # Keep the fixed dependency order and drop duplicates/unknowns.
+          # Keep the fixed dependency order and drop duplicates.
           selected=""
           for f in $all; do
             [[ " $wanted " == *" $f "* ]] && selected="$selected $f"

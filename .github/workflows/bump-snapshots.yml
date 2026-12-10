@@ -19,6 +19,7 @@ env:
 jobs:
   bump:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # With the default GITHUB_TOKEN, CI on the bot's PR waits for a
       # maintainer to approve the run. An optional BUMP_TOKEN secret (a
@@ -51,36 +52,38 @@ jobs:
 
       - name: Push branch
         id: push
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          FORMULAE: ${{ steps.bump.outputs.formulae }}
         run: |
-          if git diff --quiet -- Formula; then
-            echo "No changes."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          formulae="$(git diff --name-only -- Formula | cut -d/ -f2 | sort -u | tr '\n' ' ')"
           git switch -C "$BRANCH"
-          git commit -am "Bump master snapshots: ${formulae% }"
-          if git fetch origin "$BRANCH" 2>/dev/null &&
-             git diff --quiet FETCH_HEAD HEAD -- Formula; then
-            echo "Remote branch already has these pins; not pushing."
+          git add -- Formula
+          git commit -m "Bump master snapshots: $FORMULAE"
+          # The commit sits on the current main. Push only if the remote
+          # branch differs (new pins, or main moved on), so an unchanged
+          # week leaves the branch and the PR alone.
+          if git fetch origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD HEAD; then
+            echo "Remote branch is already up to date."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
           else
             git push --force origin "HEAD:$BRANCH"
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Open or update pull request
-        if: steps.push.outputs.changed == 'true'
+        if: steps.bump.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.BUMP_TOKEN || github.token }}
+          PUSHED: ${{ steps.push.outputs.pushed }}
         run: |
           number="$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')"
           if [[ -z "$number" ]]; then
             gh pr create --base main --head "$BRANCH" \
               --title "Bump Astromatic master snapshots" \
               --body-file "$RUNNER_TEMP/bump.md"
-          else
+          elif [[ "$PUSHED" == "true" ]]; then
             gh pr edit "$number" --body-file "$RUNNER_TEMP/bump.md"
           fi
 

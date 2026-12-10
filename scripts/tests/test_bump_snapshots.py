@@ -90,6 +90,11 @@ class AcInitTests(unittest.TestCase):
                 self.assertEqual(bump.parse_ac_init(configure_ac), raw)
                 self.assertEqual(bump.base_version(raw), base)
 
+    def test_two_argument_ac_init(self):
+        self.assertEqual(bump.parse_ac_init("AC_INIT(SWarp, 2.42.0)\n"), "2.42.0")
+        self.assertEqual(bump.parse_ac_init("AC_INIT([SWarp],[2.42.0])\n"), "2.42.0")
+        self.assertEqual(bump.parse_ac_init("dnl AC_INIT(x, 9.9)\nAC_INIT(y, 1.2.3)\n"), "1.2.3")
+
     def test_dev_suffix_and_padding(self):
         self.assertEqual(bump.base_version("2.15.1dev"), (2, 15, 1))
         self.assertEqual(bump.base_version("3"), (3, 0, 0))
@@ -189,8 +194,8 @@ class FormulaTests(unittest.TestCase):
                          ("swarp", "swarp", "master", OLD_SHA, "2.42.0.20260902", OLD_SUM))
 
     def test_rewrite_preserves_other_bytes(self):
-        new_text, removed = bump.rewrite_formula(FORMULA, self.result())
-        self.assertFalse(removed)
+        new_text, notes = bump.rewrite_formula(FORMULA, self.result())
+        self.assertEqual(notes, [])
         expected = (FORMULA
                     .replace(f"archive/{OLD_SHA}", f"archive/{NEW_SHA}")
                     .replace('version "2.42.0.20260902"', 'version "2.42.0.20261001"')
@@ -202,11 +207,36 @@ class FormulaTests(unittest.TestCase):
 
     def test_bottle_block_removed(self):
         with_bottle = FORMULA.replace("  depends_on", BOTTLE + "  depends_on", 1)
-        new_text, removed = bump.rewrite_formula(with_bottle, self.result())
-        self.assertTrue(removed)
+        new_text, notes = bump.rewrite_formula(with_bottle, self.result())
+        self.assertEqual(len(notes), 1)
         self.assertNotIn("bottle do", new_text)
         expected, _ = bump.rewrite_formula(FORMULA, self.result())
         self.assertEqual(new_text, expected)
+
+    def test_revision_removed(self):
+        with_revision = FORMULA.replace("  license", "  revision 2\n  license", 1)
+        new_text, notes = bump.rewrite_formula(with_revision, self.result())
+        self.assertNotIn("revision", new_text)
+        self.assertIn("revision", notes[0])
+        expected, _ = bump.rewrite_formula(FORMULA, self.result())
+        self.assertEqual(new_text, expected)
+
+    def test_malformed_formula_is_reported_not_skipped(self):
+        self.path.write_text(FORMULA.replace(f"archive/{OLD_SHA}.tar.gz", "archive/refs/tags/2.41.5.tar.gz"))
+        with mock.patch.object(bump, "fetch_head", side_effect=AssertionError("network")):
+            code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("swarp: url is not an astromatic commit archive", out)
+        self.assertNotIn("current", out)
+
+    def test_no_formulae_is_an_error(self):
+        empty = Path(self.tmp.name) / "empty"
+        empty.mkdir()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = bump.main(["--root", str(empty)])
+        self.assertEqual(code, 1)
+        self.assertIn("no formulae found", out.getvalue())
 
     def test_ambiguous_or_missing_stanzas(self):
         broken = {

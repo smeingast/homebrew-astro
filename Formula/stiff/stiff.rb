@@ -32,12 +32,18 @@ class Stiff < Formula
     # the -fno-common default of modern compilers.
     ENV.append "CFLAGS", "-fcommon"
 
+    # configure.ac overwrites --with-xsl_url with a path in the versioned keg.
+    # Point the default at the opt path; the flag covers an upstream fix.
+    xsl_url = "file://#{opt_pkgshare}/stiff.xsl"
+    inreplace "configure.ac", /^with_xsl_url=.*$/, "with_xsl_url=\"#{xsl_url}\"", audit_result: false
+
     # Regenerate the build system: the shipped configure and the 2008
     # autoconf/config.{guess,sub} predate arm64 macOS.
     system "autoreconf", "--force", "--install", "--verbose"
 
     args = %W[
       --disable-silent-rules
+      --with-xsl_url=#{xsl_url}
       --with-tiff-libdir=#{formula_opt_lib("libtiff")}
       --with-tiff-incdir=#{formula_opt_include("libtiff")}
       --with-jpeg-libdir=#{formula_opt_lib("jpeg-turbo")}
@@ -53,6 +59,8 @@ class Stiff < Formula
   end
 
   test do
+    assert_match "file://#{opt_pkgshare}/stiff.xsl", shell_output("#{bin}/stiff -dd")
+
     # A 64x64 BITPIX=-32 image: a smooth gradient plus one bright peak.
     n = 64
     cards = [
@@ -66,23 +74,28 @@ class Stiff < Formula
     data += "\0" * ((2880 - (data.bytesize % 2880)) % 2880)
     (testpath/"in.fits").binwrite(header + data)
 
-    # LZW exercises the libtiff/zlib path, JPEG the libjpeg one.
+    # LZW is built into libtiff, JPEG goes through libjpeg and DEFLATE through
+    # zlib.
     system bin/"stiff", "in.fits", "-OUTFILE_NAME", "lzw.tif",
            "-COMPRESSION_TYPE", "LZW",
            "-XML_NAME", "stiff.xml",
            "-NTHREADS", "2",
            "-VERBOSE_TYPE", "QUIET"
-    system bin/"stiff", "in.fits", "-OUTFILE_NAME", "jpeg.tif",
-           "-COMPRESSION_TYPE", "JPEG",
-           "-WRITE_XML", "N",
-           "-NTHREADS", "2",
-           "-VERBOSE_TYPE", "QUIET"
-
-    { "lzw.tif" => "LZW", "jpeg.tif" => "JPEG" }.each do |file, compression|
-      info = shell_output("#{formula_opt_bin("libtiff")}/tiffinfo #{testpath}/#{file}")
-      assert_match(/Image Width: 64 Image Length: 64/, info)
-      assert_match(/Compression Scheme: #{compression}/, info)
-    end
     assert_path_exists testpath/"stiff.xml"
+    { "jpeg" => "JPEG", "deflate" => "DEFLATE" }.each do |file, type|
+      system bin/"stiff", "in.fits", "-OUTFILE_NAME", "#{file}.tif",
+             "-COMPRESSION_TYPE", type,
+             "-WRITE_XML", "N",
+             "-NTHREADS", "2",
+             "-VERBOSE_TYPE", "QUIET"
+    end
+
+    # -D decodes the image data, so a broken codec fails here.
+    { "lzw" => "LZW", "jpeg" => "JPEG", "deflate" => "Deflate" }.each do |file, scheme|
+      info = shell_output("#{formula_opt_bin("libtiff")}/tiffinfo -D #{testpath}/#{file}.tif 2>&1")
+      assert_match(/Image Width: 64 Image Length: 64/, info)
+      assert_match(/Compression Scheme: #{scheme}$/, info)
+      refute_match(/error|warning/i, info)
+    end
   end
 end

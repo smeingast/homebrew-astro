@@ -62,11 +62,13 @@ HEAD_RE = re.compile(
 SNAPSHOT_VERSION_RE = re.compile(
     r"^(?P<base>\d+(?:\.\d+)*?)\.(?P<date>\d{8})(?:\.(?P<seq>\d+))?$"
 )
-AC_INIT_RE = re.compile(r"AC_INIT\(\s*\[?[^,\]]+\]?\s*,\s*\[?([^,\]\s]+)\]?")
+AC_INIT_RE = re.compile(r"\bAC_INIT\(\s*\[?[^,\]]+\]?\s*,\s*\[?([^,\])\s]+)\]?")
 NUMERIC_PREFIX_RE = re.compile(r"^\d+(?:\.\d+)*")
 # A bottle block at formula top level: "  bottle do" up to the matching "  end",
 # plus one following blank line so the layout stays tidy.
 BOTTLE_BLOCK_RE = re.compile(r"^  bottle do\n(?:.*\n)*?  end\n(?:\n)?", re.M)
+# A revision belongs to the version it was added for; a new version resets it.
+REVISION_LINE_RE = re.compile(r"^  revision \d+\n", re.M)
 
 
 class BumpError(Exception):
@@ -156,9 +158,9 @@ def fetch_head(repo: str, branch: str) -> tuple[str, datetime]:
         sha = data["sha"]
         date = data["commit"]["committer"]["date"]
     except (KeyError, TypeError):
-        raise BumpError(f"{repo}: unexpected API response for {branch}") from None
+        raise BumpError(f"unexpected API response for {repo}@{branch}") from None
     if not isinstance(sha, str) or not SHA_RE.match(sha):
-        raise BumpError(f"{repo}: API returned an invalid sha {sha!r}")
+        raise BumpError(f"API returned an invalid sha {sha!r} for {repo}")
     return sha, parse_commit_date(date)
 
 
@@ -322,7 +324,7 @@ def next_version(
 def _one(regex: re.Pattern[str], text: str, what: str, path: Path) -> re.Match[str]:
     matches = list(regex.finditer(text))
     if len(matches) != 1:
-        raise BumpError(f"{path}: expected exactly one top-level {what} line, found {len(matches)}")
+        raise BumpError(f"expected exactly one top-level {what} line, found {len(matches)}")
     return matches[0]
 
 
@@ -335,16 +337,16 @@ def parse_formula(path: Path) -> Pin:
 
     url_match = ARCHIVE_URL_RE.match(url)
     if not url_match:
-        raise BumpError(f"{path}: url is not an astromatic commit archive: {url}")
+        raise BumpError(f"url is not an astromatic commit archive: {url}")
     head_match = HEAD_RE.match(head_line)
     if not head_match:
-        raise BumpError(f"{path}: cannot parse head line: {head_line.strip()}")
+        raise BumpError(f"cannot parse head line: {head_line.strip()}")
     if head_match.group("owner") != "astromatic":
-        raise BumpError(f"{path}: head is not an astromatic repository")
+        raise BumpError(f"head is not an astromatic repository")
     if head_match.group("repo") != url_match.group("repo"):
-        raise BumpError(f"{path}: url and head point at different repositories")
+        raise BumpError(f"url and head point at different repositories")
     if not re.fullmatch(r"[0-9a-f]{64}", sha256):
-        raise BumpError(f"{path}: sha256 is not 64 hex digits")
+        raise BumpError(f"sha256 is not 64 hex digits")
 
     return Pin(
         name=path.stem,
@@ -357,8 +359,8 @@ def parse_formula(path: Path) -> Pin:
     )
 
 
-def rewrite_formula(text: str, result: Result) -> tuple[str, bool]:
-    """Return (new text, whether a bottle block was removed)."""
+def rewrite_formula(text: str, result: Result) -> tuple[str, list[str]]:
+    """Return (new text, notes about stanzas removed along the way)."""
     repo = result.pin.repo
     replacements = [
         (URL_LINE_RE, f'  url "{ARCHIVE_URL.format(repo=repo, sha=result.new_sha)}"'),
@@ -368,9 +370,15 @@ def rewrite_formula(text: str, result: Result) -> tuple[str, bool]:
     for regex, line in replacements:
         text, count = regex.subn(lambda _m, line=line: line, text)
         if count != 1:
-            raise BumpError(f"{result.pin.path}: rewrite matched {count} lines")
+            raise BumpError(f"rewrite matched {count} lines")
+    notes = []
     text, bottles = BOTTLE_BLOCK_RE.subn("", text)
-    return text, bottles > 0
+    if bottles:
+        notes.append("removed the bottle block (its bottles were built for the old version)")
+    text, revisions = REVISION_LINE_RE.subn("", text)
+    if revisions:
+        notes.append("removed the revision line (a new version starts at revision 0)")
+    return text, notes
 
 
 def write_atomically(path: Path, text: str) -> None:
@@ -392,16 +400,18 @@ def write_atomically(path: Path, text: str) -> None:
 
 
 def discover(root: Path, names: list[str]) -> tuple[list[Path], list[str]]:
-    """Return (snapshot formula paths, errors for requested names not found)."""
-    found: dict[str, Path] = {}
-    for path in sorted((root / "Formula").glob("*/*.rb")):
-        text = path.read_text()
-        urls = URL_LINE_RE.findall(text)
-        if any(ARCHIVE_URL_RE.match(u) for u in urls):
-            found[path.stem] = path
+    """Return (formula paths, errors).
+
+    Every formula in the tap is a snapshot formula, so all of them are
+    returned and a malformed one fails in process() with a clear message
+    instead of being skipped. No formulae at all is an error.
+    """
+    found = {p.stem: p for p in sorted((root / "Formula").glob("*/*.rb"))}
+    if not found:
+        return [], [f"no formulae found under {root / 'Formula'}"]
     if not names:
         return list(found.values()), []
-    errors = [f"{n}: no snapshot formula of that name" for n in names if n not in found]
+    errors = [f"{n}: no formula of that name" for n in names if n not in found]
     return [found[n] for n in names if n in found], errors
 
 
@@ -421,9 +431,8 @@ def process(path: Path, write: bool) -> Result:
     )
 
     text = path.read_text()
-    new_text, removed_bottle = rewrite_formula(text, result)
-    if removed_bottle:
-        result.notes.append("removed the bottle block (its bottles were built for the old version)")
+    new_text, notes = rewrite_formula(text, result)
+    result.notes += notes
     if write:
         write_atomically(path, new_text)
     return result
