@@ -1,9 +1,9 @@
 class Sextractor < Formula
   desc "Extract catalogs of sources from astronomical images"
   homepage "https://www.astromatic.net/software/sextractor/"
-  url "https://github.com/astromatic/sextractor/archive/90296de1a23607f2501864d4d6c1f757755f0ee7.tar.gz"
-  version "2.29.0.20260916"
-  sha256 "712834e9cbc50574a035a827cd5c89a441025523d1128a56d399e15891bd1b27"
+  url "https://github.com/astromatic/sextractor/archive/f16d1cd6fabbab42e7197717cfb55b332f746cd3.tar.gz"
+  version "2.29.0.20261223"
+  sha256 "259a472bcd901bc2e74ab6fcaaf2b9ff01e67f1ba7c37c1479d9ed3449301e0a"
   license "GPL-3.0-or-later"
   head "https://github.com/astromatic/sextractor.git", branch: "master"
 
